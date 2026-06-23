@@ -1,0 +1,17 @@
+# CHANGELOG
+
+## 20260623
+
+0.0.0: Initial release.
+
+1. + CardDAV protocol verbs: mkcol (extended MKCOL), addressbook_query, and addressbook_multiget.
+2. + CardDAV discovery helpers: #current_user_principal, #addressbook_home_set, #addressbooks.
+3. + CardDAV::MultiStatus: type-preserving subclass that wraps each response resource as a CardDAV::Resource.
+3. + CardDAV::Resource: wraps a webdav resource hash and adds CardDAV-namespace navigation accessors: address_data, addressbook_description, supported_address_data, max_resource_size, is_addressbook?.
+4. + CardDAV::VERSION
+5. + carddav.rb.gemspec
+6. + CHANGELOG
+7. + Gemfile
+8. + LICENSE
+9. + Rakefile
+10. + README.md
