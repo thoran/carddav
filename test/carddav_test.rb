@@ -164,4 +164,53 @@ describe CardDAV do
       end
     end
   end
+
+  describe "#addressbook_query without a body" do
+    it "constructs a filterless prop-request body from the default properties" do
+      captured = nil
+      responder = ->(verb, path, **kw){captured = kw[:body]; multistatus_response}
+      carddav.stub(:request, responder) do
+        carddav.addressbook_query('/addressbooks/user/contacts/')
+      end
+      _(captured).must_include '<c:addressbook-query'
+      _(captured).must_include '<d:getetag/>'
+      _(captured).must_include '<c:address-data/>'
+      _(captured).wont_include '<c:filter>'
+    end
+
+    it "uses a supplied body verbatim" do
+      captured = nil
+      responder = ->(verb, path, **kw){captured = kw[:body]; multistatus_response}
+      carddav.stub(:request, responder) do
+        carddav.addressbook_query('/addressbooks/user/contacts/', body: '<custom/>')
+      end
+      _(captured).must_equal '<custom/>'
+    end
+
+    it "emits a prefixed property name verbatim rather than re-namespacing it" do
+      captured = nil
+      responder = ->(verb, path, **kw){captured = kw[:body]; multistatus_response}
+      carddav.stub(:request, responder) do
+        carddav.addressbook_query('/addressbooks/user/contacts/', properties: %w{d:sync-token address-data})
+      end
+      _(captured).must_include '<d:sync-token/>'
+      _(captured).wont_include '<c:d:sync-token/>'
+    end
+  end
+
+  describe "#addressbook_multiget without a body" do
+    it "constructs a multiget body from hrefs" do
+      captured = nil
+      responder = ->(verb, path, **kw){captured = kw[:body]; multistatus_response}
+      carddav.stub(:request, responder) do
+        carddav.addressbook_multiget('/addressbooks/user/contacts/', hrefs: ['/addressbooks/user/contacts/a.vcf'])
+      end
+      _(captured).must_include '<c:addressbook-multiget'
+      _(captured).must_include '<d:href>/addressbooks/user/contacts/a.vcf</d:href>'
+    end
+
+    it "requires hrefs when no body is given" do
+      _{carddav.addressbook_multiget('/addressbooks/user/contacts/')}.must_raise ArgumentError
+    end
+  end
 end

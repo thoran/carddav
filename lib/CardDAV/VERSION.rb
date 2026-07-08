@@ -4,5 +4,5 @@
 class WebDAV; end
 
 class CardDAV < WebDAV
-  VERSION = '0.0.0'
+  VERSION = '0.1.0'
 end

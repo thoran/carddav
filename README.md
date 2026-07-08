@@ -48,7 +48,12 @@ Discovery begins by PROPFINDing the **path of the base URL**. Many servers do no
 ### Querying an addressbook
 
 ```ruby
+# Every card in the addressbook — no caller XML needed.
+result = carddav.addressbook_query('/addressbooks/user/contacts/')
+
+# Or supply a hand-rolled filter XML body verbatim.
 result = carddav.addressbook_query('/addressbooks/user/contacts/', body: query_xml)
+
 result.resources.each do |resource|
   puts resource.href
   puts resource.address_data  # the raw vCard string
@@ -58,7 +63,7 @@ end
 ### Fetching specific cards
 
 ```ruby
-result = carddav.addressbook_multiget('/addressbooks/user/contacts/', body: multiget_xml)
+result = carddav.addressbook_multiget('/addressbooks/user/contacts/', hrefs: ['/addressbooks/user/contacts/a.vcf'])
 ```
 
 ### Creating an addressbook
@@ -75,8 +80,8 @@ CardDAV has no `MKCARDDAV` method; an addressbook is created with an **extended 
 ### Protocol verbs (RFC 6352)
 
 - `mkcol(path, body:)` — §6.3.1. Create an addressbook collection via extended MKCOL. Returns a `WebDAV::Response`.
-- `addressbook_query(path, body:, depth:)` — §8.6. REPORT with a `<c:addressbook-query>` body. Returns a `CardDAV::MultiStatus`.
-- `addressbook_multiget(path, body:, depth:)` — §8.7. REPORT with a `<c:addressbook-multiget>` body. Returns a `CardDAV::MultiStatus`.
+- `addressbook_query(path, body: nil, properties:, depth:)` — §8.6. REPORT with a `<c:addressbook-query>` body. Returns a `CardDAV::MultiStatus`. `body:` is optional: when omitted, a filterless prop-request body is built from `properties:` (default `%w{getetag address-data}`), so the common "return every card" query needs no caller XML. Pass `body:` to supply a hand-rolled filter verbatim.
+- `addressbook_multiget(path, hrefs:, body: nil, properties:, depth:)` — §8.7. REPORT with a `<c:addressbook-multiget>` body. Returns a `CardDAV::MultiStatus`. `body:` is optional: when omitted, a body is built from `hrefs:` (the cards to fetch) and `properties:`. Raises `ArgumentError` if neither `body:` nor `hrefs:` is given.
 
 ### Discovery
 
@@ -106,7 +111,6 @@ This is a Layer 1 protocol release. Known boundaries:
 - **Read-only.** Conditional writes need `If-Match`, which webdav's `put` does not yet expose; writes arrive with Layer 2.
 - **No vCard parsing.** Use a vCard gem (e.g. `vpim`) on `resource.address_data` if you need parsed contacts now.
 - **Basic auth only.** No OAuth.
-- **Not yet verified against a live server.** The integration suite is in place but ships without a committed cassette; supply credentials to record one and exercise it (see below).
 - **No sync-collection.** Incremental sync is deferred.
 
 
@@ -123,10 +127,10 @@ rake
 
 Unit tests stub at the request boundary and need no network. A separate set of
 integration tests (`test/integration_test.rb`) run against a real CardDAV server
-via [VCR](https://github.com/vcr/vcr): they record real interactions into
-host- and credential-scrubbed cassettes under `test/cassettes/` on first run, then
-replay offline. Without a cassette and without credentials they skip, so the
-default suite stays green.
+via [VCR](https://github.com/vcr/vcr): they replay host- and credential-scrubbed
+cassettes committed under `test/cassettes/` (`discovery.yml`, `addressbook_query.yml`),
+so discovery and query have round-tripped against a live server and the default
+suite stays green offline. Supply credentials to re-record against your own account.
 
 To record against a live account, supply the server and credentials through the
 environment and run `rake`:

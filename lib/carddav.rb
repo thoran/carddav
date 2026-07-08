@@ -8,8 +8,10 @@ require_relative './CardDAV/Resource'
 require_relative './CardDAV/VERSION'
 
 class CardDAV < WebDAV
-  NAMESPACE = 'urn:ietf:params:xml:ns:carddav'
   DAV_NAMESPACE = 'DAV:'
+  DAV_PROPERTY_NAMES = %w{displayname getcontenttype getetag getlastmodified resourcetype}
+  DEFAULT_REPORT_PROPERTIES = %w{getetag address-data}
+  NAMESPACE = 'urn:ietf:params:xml:ns:carddav'
 
   # Protocol verbs (RFC 6352)
 
@@ -23,17 +25,20 @@ class CardDAV < WebDAV
     handle_response(response)
   end
 
-  # RFC 6352 §8.6. REPORT with a <c:addressbook-query> body. The filter grammar
-  # (prop-filter/text-match) is the caller's XML at Layer 1; a fluent filter
+  # RFC 6352 §8.6. REPORT with a <c:addressbook-query> body. When no body is
+  # given, a filterless prop-request body is constructed from properties:, so the
+  # common "return every card" query needs no caller XML. The filter grammar
+  # (prop-filter/text-match) remains the caller's XML at Layer 1; a fluent filter
   # builder — which would negotiate CARDDAV:supported-collation-set (§8.3.1) — is
   # reserved for Layer 3.
-  def addressbook_query(path, body:, depth: '1')
-    report_as_carddav(path, body: body, depth: depth)
+  def addressbook_query(path, body: nil, properties: DEFAULT_REPORT_PROPERTIES, depth: '1')
+    report_as_carddav(path, body: body || addressbook_query_body(properties), depth: depth)
   end
 
-  # RFC 6352 §8.7. REPORT with a <c:addressbook-multiget> body.
-  def addressbook_multiget(path, body:, depth: '0')
-    report_as_carddav(path, body: body, depth: depth)
+  # RFC 6352 §8.7. REPORT with a <c:addressbook-multiget> body. When no body is
+  # given, one is constructed from hrefs: and properties:.
+  def addressbook_multiget(path, hrefs: nil, body: nil, properties: DEFAULT_REPORT_PROPERTIES, depth: '0')
+    report_as_carddav(path, body: body || addressbook_multiget_body(hrefs, properties), depth: depth)
   end
 
   # Discovery helpers. Return paths/strings. An object-oriented discovery API
@@ -133,6 +138,44 @@ class CardDAV < WebDAV
           <d:resourcetype/>
         </d:prop>
       </d:propfind>
+    XML
+  end
+
+  # Resolves a bare property name to its namespace prefix: the known DAV live
+  # properties get d:, everything else is assumed CardDAV and gets c:. A name
+  # that already carries a prefix (contains a colon, e.g. 'd:sync-token') is
+  # emitted verbatim — the escape hatch for DAV properties outside the known set,
+  # and the growth path towards namespace-qualified property names.
+  def property_element(name)
+    return "<#{name}/>" if name.include?(':')
+    "<#{DAV_PROPERTY_NAMES.include?(name) ? 'd' : 'c'}:#{name}/>"
+  end
+
+  def property_elements(properties)
+    properties.collect{|name| property_element(name)}.join
+  end
+
+  def href_elements(hrefs)
+    hrefs.collect{|href| "<d:href>#{href}</d:href>"}.join
+  end
+
+  def addressbook_query_body(properties)
+    <<~XML
+      <?xml version="1.0" encoding="UTF-8"?>
+      <c:addressbook-query xmlns:d="DAV:" xmlns:c="#{NAMESPACE}">
+        <d:prop>#{property_elements(properties)}</d:prop>
+      </c:addressbook-query>
+    XML
+  end
+
+  def addressbook_multiget_body(hrefs, properties)
+    raise ArgumentError, 'addressbook_multiget requires hrefs: when no body: is given' unless hrefs
+    <<~XML
+      <?xml version="1.0" encoding="UTF-8"?>
+      <c:addressbook-multiget xmlns:d="DAV:" xmlns:c="#{NAMESPACE}">
+        <d:prop>#{property_elements(properties)}</d:prop>
+        #{href_elements(hrefs)}
+      </c:addressbook-multiget>
     XML
   end
 end

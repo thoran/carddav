@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 20260708
+
+0.1.0: Querying without a body.
+
+1. ~ CardDAV#addressbook_query: body: now optional; a filterless prop-request body is constructed from properties: (default: getetag, address-data) when absent.
+2. ~ CardDAV#addressbook_multiget: body: now optional; constructed from hrefs: and properties: when absent.
+3. + CardDAV::DEFAULT_REPORT_PROPERTIES
+4. + CardDAV::DAV_PROPERTY_NAMES
+5. + CardDAV#addressbook_query_body
+6. + CardDAV#addressbook_multiget_body
+7. + CardDAV#property_element
+8. + CardDAV#property_elements
+9. + CardDAV#href_elements
+
 ## 20260623
 
 0.0.0: Initial release.
